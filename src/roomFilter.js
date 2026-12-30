@@ -1,5 +1,6 @@
 const POSITIVE_INTEGER_RE = /^\d+$/;
-const NEGATIVE_NUMBER_RE = /^-\d+(?:\.\d+)?$/;
+const NEGATIVE_NUMBER_RE = /^[-−]\d+(?:\.\d+)?$/;
+const VIETNAMESE_CHAR_RE = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i;
 
 export function parseAttendeeCount(rawValue) {
   if (rawValue === null || rawValue === undefined) {
@@ -74,4 +75,27 @@ export function buildRoomsQueryUrl(date, minCapacity) {
   }
   const query = params.toString();
   return query ? `/api/rooms?${query}` : '/api/rooms';
+}
+
+export function resolveRoomsViewState({
+  attendeeError,
+  error,
+  loading,
+  loadedQueryKey,
+  currentQueryKey,
+  rooms,
+}) {
+  if (attendeeError) return 'invalid';
+  if (loading || loadedQueryKey !== currentQueryKey) return 'loading';
+  if (error) return 'error';
+  if (!Array.isArray(rooms) || rooms.length === 0) return 'empty';
+  return 'list';
+}
+
+export function toVietnameseFetchError(err) {
+  const message = typeof err?.message === 'string' ? err.message.trim() : '';
+  if (message && VIETNAMESE_CHAR_RE.test(message)) {
+    return message;
+  }
+  return 'Không thể kết nối máy chủ để tải danh sách phòng.';
 }

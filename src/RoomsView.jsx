@@ -1,17 +1,24 @@
 import {useEffect, useState} from 'react';
 import DateField from './DateField.jsx';
-import {buildRoomsQueryUrl, parseAttendeeCount} from './roomFilter.js';
+import {
+  buildRoomsQueryUrl,
+  parseAttendeeCount,
+  resolveRoomsViewState,
+  toVietnameseFetchError,
+} from './roomFilter.js';
 
 export default function RoomsView({onBookRoom}) {
   const [date, setDate] = useState('2027-03-15');
   const [attendeeInput, setAttendeeInput] = useState('');
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadedQueryKey, setLoadedQueryKey] = useState('');
   const [error, setError] = useState('');
 
   const parsedAttendees = parseAttendeeCount(attendeeInput);
   const attendeeError = parsedAttendees.ok ? '' : parsedAttendees.error;
   const minCapacity = parsedAttendees.value;
+  const currentQueryKey = parsedAttendees.ok ? buildRoomsQueryUrl(date, minCapacity) : '';
 
   useEffect(() => {
     if (!parsedAttendees.ok) {
@@ -20,11 +27,12 @@ export default function RoomsView({onBookRoom}) {
       return undefined;
     }
 
+    const controller = new AbortController();
     let cancelled = false;
     setLoading(true);
     setError('');
 
-    fetch(buildRoomsQueryUrl(date, minCapacity))
+    fetch(currentQueryKey, {signal: controller.signal})
       .then(async (response) => {
         const data = await response.json().catch(() => null);
         if (!response.ok) {
@@ -36,10 +44,16 @@ export default function RoomsView({onBookRoom}) {
         return data;
       })
       .then((data) => {
-        if (!cancelled) setRooms(data);
+        if (!cancelled) {
+          setRooms(data);
+          setLoadedQueryKey(currentQueryKey);
+        }
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message);
+        if (cancelled || err?.name === 'AbortError') return;
+        setRooms([]);
+        setLoadedQueryKey(currentQueryKey);
+        setError(toVietnameseFetchError(err));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -47,10 +61,19 @@ export default function RoomsView({onBookRoom}) {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [date, parsedAttendees.ok, minCapacity]);
+  }, [parsedAttendees.ok, currentQueryKey]);
 
   const activeError = attendeeError || error;
+  const viewState = resolveRoomsViewState({
+    attendeeError,
+    error,
+    loading,
+    loadedQueryKey,
+    currentQueryKey,
+    rooms,
+  });
 
   return (
     <section className="page-section">
@@ -75,58 +98,59 @@ export default function RoomsView({onBookRoom}) {
             placeholder="Tất cả"
             aria-label="Lọc theo số người dự họp"
             aria-invalid={attendeeError ? 'true' : 'false'}
+            aria-describedby={activeError ? 'rooms-filter-error' : undefined}
           />
         </label>
       </div>
 
       {activeError && (
-        <p className="feedback error filter-feedback" role="alert">
+        <p id="rooms-filter-error" className="feedback error filter-feedback" role="alert">
           {activeError}
         </p>
       )}
 
-      {!attendeeError && (
-        loading ? (
-          <p className="muted-text">Đang tải danh sách phòng...</p>
-        ) : !error && rooms.length === 0 ? (
-          <p className="muted-text">
-            {minCapacity !== null
-              ? `Không có phòng họp nào chứa được từ ${minCapacity} người trở lên.`
-              : 'Chưa có phòng họp nào.'}
-          </p>
-        ) : (
-          <div className="card-grid">
-            {rooms.map((room) => {
-              const slots = room.bookedSlots || [];
-              return (
-                <article key={room.id} className="card">
-                  <h2 className="card-title">{room.name}</h2>
-                  <p className="card-meta">Sức chứa: {room.capacity} người</p>
-                  <div className="slot-list">
-                    {slots.length === 0 ? (
-                      <p className="slot-empty">Còn trống cả ngày</p>
-                    ) : (
-                      slots.map((slot, index) => (
-                        <p key={`${slot.startTime}-${slot.endTime}-${index}`} className="slot-booked">
-                          {slot.startTime}–{slot.endTime} đã đặt
-                        </p>
-                      ))
-                    )}
-                  </div>
-                  <div className="card-actions">
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      onClick={() => onBookRoom(String(room.id), date)}
-                    >
-                      Đặt phòng này
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )
+      {viewState === 'loading' && <p className="muted-text">Đang tải danh sách phòng...</p>}
+
+      {viewState === 'empty' && (
+        <p className="muted-text">
+          {minCapacity !== null
+            ? `Không có phòng họp nào chứa được từ ${minCapacity} người trở lên.`
+            : 'Chưa có phòng họp nào.'}
+        </p>
+      )}
+
+      {viewState === 'list' && (
+        <div className="card-grid">
+          {rooms.map((room) => {
+            const slots = room.bookedSlots || [];
+            return (
+              <article key={room.id} className="card">
+                <h2 className="card-title">{room.name}</h2>
+                <p className="card-meta">Sức chứa: {room.capacity} người</p>
+                <div className="slot-list">
+                  {slots.length === 0 ? (
+                    <p className="slot-empty">Còn trống cả ngày</p>
+                  ) : (
+                    slots.map((slot, index) => (
+                      <p key={`${slot.startTime}-${slot.endTime}-${index}`} className="slot-booked">
+                        {slot.startTime}–{slot.endTime} đã đặt
+                      </p>
+                    ))
+                  )}
+                </div>
+                <div className="card-actions">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => onBookRoom(String(room.id), date)}
+                  >
+                    Đặt phòng này
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       )}
     </section>
   );

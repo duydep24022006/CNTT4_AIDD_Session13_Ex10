@@ -1,6 +1,11 @@
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildRoomsQueryUrl, parseAttendeeCount} from '../src/roomFilter.js';
+import {
+  buildRoomsQueryUrl,
+  parseAttendeeCount,
+  resolveRoomsViewState,
+  toVietnameseFetchError,
+} from '../src/roomFilter.js';
 
 const VIETNAMESE_CHAR_RE = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i;
 
@@ -50,5 +55,87 @@ describe('buildRoomsQueryUrl', () => {
       buildRoomsQueryUrl('2027-03-15', 8),
       '/api/rooms?date=2027-03-15&minCapacity=8',
     );
+  });
+});
+
+describe('resolveRoomsViewState', () => {
+  it('returns invalid when attendeeError is set so stale rooms are hidden', () => {
+    assert.equal(
+      resolveRoomsViewState({
+        attendeeError: 'Số người dự họp phải là số nguyên dương.',
+        error: '',
+        loading: false,
+        loadedQueryKey: '/api/rooms?date=2027-03-15',
+        currentQueryKey: '/api/rooms?date=2027-03-15',
+        rooms: [{id: 1, name: 'Phòng Sen', capacity: 6}],
+      }),
+      'invalid',
+    );
+  });
+
+  it('returns loading on the render frame when query key changed before useEffect sets loading=true', () => {
+    assert.equal(
+      resolveRoomsViewState({
+        attendeeError: '',
+        error: '',
+        loading: false,
+        loadedQueryKey: '/api/rooms?date=2027-03-15&minCapacity=50',
+        currentQueryKey: '/api/rooms?date=2027-03-15&minCapacity=8',
+        rooms: [],
+      }),
+      'loading',
+    );
+  });
+
+  it('returns error instead of rendering stale rooms or empty grid when API fails', () => {
+    assert.equal(
+      resolveRoomsViewState({
+        attendeeError: '',
+        error: 'Không thể kết nối máy chủ để tải danh sách phòng.',
+        loading: false,
+        loadedQueryKey: '/api/rooms?date=2027-03-15&minCapacity=20',
+        currentQueryKey: '/api/rooms?date=2027-03-15&minCapacity=20',
+        rooms: [{id: 1, name: 'Phòng Sen', capacity: 6}],
+      }),
+      'error',
+    );
+  });
+
+  it('returns empty when loaded cleanly with zero matching rooms and list when rooms exist', () => {
+    assert.equal(
+      resolveRoomsViewState({
+        attendeeError: '',
+        error: '',
+        loading: false,
+        loadedQueryKey: '/api/rooms?date=2027-03-15&minCapacity=50',
+        currentQueryKey: '/api/rooms?date=2027-03-15&minCapacity=50',
+        rooms: [],
+      }),
+      'empty',
+    );
+    assert.equal(
+      resolveRoomsViewState({
+        attendeeError: '',
+        error: '',
+        loading: false,
+        loadedQueryKey: '/api/rooms?date=2027-03-15&minCapacity=8',
+        currentQueryKey: '/api/rooms?date=2027-03-15&minCapacity=8',
+        rooms: [{id: 2, name: 'Phòng Trúc', capacity: 10}],
+      }),
+      'list',
+    );
+  });
+});
+
+describe('toVietnameseFetchError', () => {
+  it('replaces raw English browser network errors with a Vietnamese message', () => {
+    const msg = toVietnameseFetchError(new TypeError('Failed to fetch'));
+    assert.match(msg, VIETNAMESE_CHAR_RE);
+    assert.doesNotMatch(msg, /Failed to fetch/i);
+  });
+
+  it('preserves Vietnamese API error messages returned by the server', () => {
+    const serverErr = new Error('Số người dự họp phải là số nguyên dương (không nhập số âm).');
+    assert.equal(toVietnameseFetchError(serverErr), serverErr.message);
   });
 });

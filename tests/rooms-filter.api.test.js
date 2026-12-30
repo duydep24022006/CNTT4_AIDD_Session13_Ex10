@@ -60,6 +60,40 @@ describe('GET /api/rooms capacity filtering', () => {
     assert.deepEqual(res.body, []);
   });
 
+  it('includes rooms whose capacity equals minCapacity and excludes capacity < minCapacity (boundary checks)', async () => {
+    const cases = [
+      {minCapacity: 6, expected: ['Phòng Sen', 'Phòng Trúc', 'Phòng Mai']},
+      {minCapacity: 7, expected: ['Phòng Trúc', 'Phòng Mai']},
+      {minCapacity: 10, expected: ['Phòng Trúc', 'Phòng Mai']},
+      {minCapacity: 11, expected: ['Phòng Mai']},
+      {minCapacity: 20, expected: ['Phòng Mai']},
+      {minCapacity: 21, expected: []},
+    ];
+
+    for (const {minCapacity, expected} of cases) {
+      const res = await server.api(`/api/rooms?minCapacity=${minCapacity}`);
+      assert.equal(res.status, 200);
+      assert.deepEqual(
+        res.body.map((room) => room.name),
+        expected,
+        `unexpected rooms for minCapacity=${minCapacity}`,
+      );
+    }
+  });
+
+  it('rejects duplicate minCapacity query parameters with 400 and a Vietnamese error message', async () => {
+    for (const path of [
+      '/api/rooms?date=2027-03-15&minCapacity=8&minCapacity=abc',
+      '/api/rooms?date=2027-03-15&minCapacity=&minCapacity=20',
+      '/api/rooms?minCapacity=8&minCapacity=-5',
+    ]) {
+      const res = await server.api(path);
+      assert.equal(res.status, 400, `expected 400 for ${path}`);
+      assert.equal(typeof res.body.error, 'string');
+      assert.match(res.body.error, VIETNAMESE_CHAR_RE);
+    }
+  });
+
   it('returns 400 with a Vietnamese error message for negative numbers, zero, or letters', async () => {
     for (const invalidValue of ['-5', '0', 'abc', '8.5', '8a']) {
       const res = await server.api(`/api/rooms?date=2027-03-15&minCapacity=${encodeURIComponent(invalidValue)}`);
