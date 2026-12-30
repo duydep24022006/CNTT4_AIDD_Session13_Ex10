@@ -1,0 +1,16 @@
+Commit đem ra review cho cả Lượt A và Lượt B:
+SHA: 437eac78919117db42746bf002265218d9c3809c (437eac7)
+Message: feat: filter rooms by attendee count
+
+Tệp tạo/sửa trong commit 437eac7:
+- src/roomFilter.js (mới)
+- server/index.js
+- src/RoomsView.jsx
+- src/styles.css
+- tests/room-filter.test.js (mới)
+- tests/rooms-filter.api.test.js (mới)
+
+Kết quả npm test tại commit 437eac7:
+- Exit code: 0
+- Suites: 6/6 passed
+- Tests: 38/38 passed (27 test cũ + 11 test mới), 0 fail, 0 skipped.

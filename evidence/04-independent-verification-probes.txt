@@ -1,0 +1,17 @@
+Command (chạy ngay sau khi Lượt A và Lượt B hoàn tất, trên commit 437eac7):
+git status -s
+node -e "import('./tests/server-helper.js').then(...)"
+
+Output:
+(git status -s trống — xác nhận cả Lượt A lẫn Lượt B không sửa bất kỳ tệp nào)
+
+/api/rooms?minCapacity=6 => 200 [ 'Phòng Sen(6)', 'Phòng Trúc(10)', 'Phòng Mai(20)' ]
+/api/rooms?minCapacity=7 => 200 [ 'Phòng Trúc(10)', 'Phòng Mai(20)' ]
+/api/rooms?minCapacity=10 => 200 [ 'Phòng Trúc(10)', 'Phòng Mai(20)' ]
+/api/rooms?minCapacity=20 => 200 [ 'Phòng Mai(20)' ]
+/api/rooms?minCapacity=21 => 200 []
+/api/rooms?minCapacity=8&minCapacity=abc => 200 [ 'Phòng Trúc(10)', 'Phòng Mai(20)' ]
+/api/rooms?minCapacity=&minCapacity=20 => 200 [ 'Phòng Sen(6)', 'Phòng Trúc(10)', 'Phòng Mai(20)' ]
+/api/rooms?minCapacity=%E2%88%925 => 400 {
+  error: 'Vui lòng nhập số người dự họp hợp lệ (chỉ nhập số nguyên dương, ví dụ: 8).'
+}

@@ -1,0 +1,34 @@
+=== [TDD RED] THÊM TEST TRƯỚC KHI SỬA LỖI ===
+Command: npm test
+✖ tests\room-filter.test.js — SyntaxError: The requested module '../src/roomFilter.js' does not provide an export named 'resolveRoomsViewState'
+✖ rejects duplicate minCapacity query parameters with 400 and a Vietnamese error message — actual: 200, expected: 400
+RED_EXIT=1
+
+=== [TDD GREEN] SAU KHI SỬA CÁC LỖI ĐÃ XÁC NHẬN ===
+Command: npm test
+▶ Booking API (14 tests) - all ✔
+▶ date helpers (7 tests) - all ✔
+▶ parseAttendeeCount (5 tests) - all ✔
+▶ buildRoomsQueryUrl (1 test) - all ✔
+▶ resolveRoomsViewState (4 tests) - all ✔
+▶ toVietnameseFetchError (2 tests) - all ✔
+▶ GET /api/rooms capacity filtering (7 tests) - all ✔
+▶ Booking API safety (6 tests) - all ✔
+
+ℹ tests 46
+ℹ suites 8
+ℹ pass 46
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2221.2309
+GREEN_EXIT=0
+
+=== PROBE API SAU KHI SỬA ===
+/api/rooms?minCapacity=8&minCapacity=abc => 400 { error: 'Chỉ được truyền một giá trị cho tham số số người dự họp.' }
+/api/rooms?minCapacity=&minCapacity=20 => 400 { error: 'Chỉ được truyền một giá trị cho tham số số người dự họp.' }
+/api/rooms?minCapacity=%E2%88%925 => 400 { error: 'Số người dự họp phải là số nguyên dương (không nhập số âm).' }
+/api/rooms?minCapacity=6 => 200 [ 'Phòng Sen(6)', 'Phòng Trúc(10)', 'Phòng Mai(20)' ]
+/api/rooms?minCapacity=8 => 200 [ 'Phòng Trúc(10)', 'Phòng Mai(20)' ]
+/api/rooms?minCapacity=20 => 200 [ 'Phòng Mai(20)' ]
