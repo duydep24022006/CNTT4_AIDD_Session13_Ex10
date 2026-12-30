@@ -90,7 +90,52 @@ body {
 }
 
 .filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 20px;
+}
+
+.attendee-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--surface);
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.attendee-filter-label {
+  white-space: nowrap;
+}
+
+.attendee-input {
+  width: 96px;
+  padding: 3px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  color: var(--text);
+  background-color: var(--surface);
+}
+
+.attendee-input:focus {
+  outline: 2px solid rgba(179, 18, 27, 0.2);
+  border-color: var(--primary);
+}
+
+.attendee-input.is-invalid {
+  border-color: var(--primary);
+  background-color: #fef2f2;
+}
+
+.filter-feedback {
+  margin: 0 0 16px;
 }
 
 .date-field {

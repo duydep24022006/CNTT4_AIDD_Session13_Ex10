@@ -10,6 +10,7 @@ import {
   isBookingNotStarted,
   isValidTimeRange,
 } from '../src/date.js';
+import {parseAttendeeCount} from '../src/roomFilter.js';
 import {db} from './db.js';
 
 const distDir = resolve(fileURLToPath(new URL('../dist', import.meta.url)));
@@ -80,7 +81,15 @@ createServer(async (request, response) => {
   }
   if (request.method === 'GET' && url.pathname === '/api/rooms') {
     const date = url.searchParams.get('date');
-    const rooms = db.prepare('SELECT * FROM rooms ORDER BY id').all();
+    const parsedCapacity = parseAttendeeCount(url.searchParams.get('minCapacity'));
+    if (!parsedCapacity.ok) {
+      return send(response, 400, {error: parsedCapacity.error});
+    }
+
+    const rooms =
+      parsedCapacity.value === null
+        ? db.prepare('SELECT * FROM rooms ORDER BY id').all()
+        : db.prepare('SELECT * FROM rooms WHERE capacity >= ? ORDER BY id').all(parsedCapacity.value);
     if (!date) return send(response, 200, rooms);
 
     const slotStmt = db.prepare(
